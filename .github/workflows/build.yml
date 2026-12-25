@@ -47,24 +47,24 @@ jobs:
       - name: Setup MSYS2
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           install: >-
-            mingw-w64-x86_64-gcc
-            mingw-w64-x86_64-make
-            mingw-w64-x86_64-angleproject
-            mingw-w64-x86_64-qt5-base
-            mingw-w64-x86_64-qt5-tools
-            mingw-w64-x86_64-qt5-translations
-            mingw-w64-x86_64-qtwebkit
-            mingw-w64-x86_64-sqlite3
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-make
+            mingw-w64-ucrt-x86_64-angleproject
+            mingw-w64-ucrt-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-qt5-tools
+            mingw-w64-ucrt-x86_64-qt5-translations
+            mingw-w64-ucrt-x86_64-qtwebkit
+            mingw-w64-ucrt-x86_64-sqlite3
 
       - name: Build
         shell: msys2 {0}
         run: |
           mkdir -p _build
           cd _build
-          qmake-qt5 CONFIG+=release QMAKE_LRELEASE=/mingw64/bin/lrelease-qt5 ../QuiteRSS.pro
+          qmake-qt5 CONFIG+=release QMAKE_LRELEASE=/ucrt64/bin/lrelease-qt5 ../QuiteRSS.pro
           mingw32-make -j"$(nproc)"
 
       - name: Package
@@ -77,7 +77,7 @@ jobs:
 
           # QtWebKit out-of-process helpers (if present in this QtWebKit build)
           for exe in QtWebProcess.exe QtWebNetworkProcess.exe QtWebStorageProcess.exe; do
-            if [ -f "/mingw64/bin/$exe" ]; then cp -n "/mingw64/bin/$exe" dist/; fi
+            if [ -f "/ucrt64/bin/$exe" ]; then cp -n "/ucrt64/bin/$exe" dist/; fi
           done
 
           # Collect every non-system MinGW runtime DLL that the app and the
@@ -86,7 +86,7 @@ jobs:
           # ICU, zlib and friends.
           copy_runtime() {
             find dist -type f \( -name "*.exe" -o -name "*.dll" \) | while read -r f; do
-              ldd "$f" 2>/dev/null | awk '/=> \/mingw64\/bin\// {print $3}'
+              ldd "$f" 2>/dev/null | awk '/=> \/ucrt64\/bin\// {print $3}'
             done | sort -u | while read -r dll; do
               cp -n "$dll" dist/ 2>/dev/null || true
             done
@@ -95,12 +95,12 @@ jobs:
           copy_runtime
 
           # OpenSSL is loaded at runtime by Qt5Network, so ldd does not see it.
-          cp -n /mingw64/bin/libssl-*.dll /mingw64/bin/libcrypto-*.dll dist/ 2>/dev/null || true
+          cp -n /ucrt64/bin/libssl-*.dll /ucrt64/bin/libcrypto-*.dll dist/ 2>/dev/null || true
 
           # Application data files: translations, styles, sounds, web widgets.
           mkdir -p dist/lang
           cp -n _build/release/target/lang/*.qm dist/lang/ 2>/dev/null || true
-          cp -n /mingw64/share/qt5/translations/qtbase_*.qm dist/lang/ 2>/dev/null || true
+          cp -n /ucrt64/share/qt5/translations/qtbase_*.qm dist/lang/ 2>/dev/null || true
           cp -rn style dist/ 2>/dev/null || true
           cp -rn sound dist/ 2>/dev/null || true
           cp -rn html dist/ 2>/dev/null || true
