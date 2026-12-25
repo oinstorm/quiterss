@@ -114,12 +114,18 @@ jobs:
           done
 
           # TLS and translation files required at runtime.
-          for f in libssl-3-x64.dll libcrypto-3-x64.dll lang/quiterss_zh_CN.qm; do
-            if [ ! -f "dist/$f" ]; then
-              echo "ERROR: missing $f"
-              exit 1
-            fi
-          done
+          ls dist/libssl-*.dll >/dev/null 2>&1 || {
+            echo "ERROR: missing libssl-*.dll"
+            exit 1
+          }
+          ls dist/libcrypto-*.dll >/dev/null 2>&1 || {
+            echo "ERROR: missing libcrypto-*.dll"
+            exit 1
+          }
+          if [ ! -f "dist/lang/quiterss_zh_CN.qm" ]; then
+            echo "ERROR: missing lang/quiterss_zh_CN.qm"
+            exit 1
+          fi
 
           ls -la dist
 
