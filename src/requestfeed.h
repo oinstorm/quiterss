@@ -38,21 +38,22 @@ public:
   void disconnectObjects();
 
 public slots:
-  void requestUrl(int id, QString urlString, QDateTime date, QString userInfo = "");
+  void requestUrl(int id, QString urlString, QDateTime date,
+                  QString userInfo = "", bool disableProxy = false);
   void stopRequest();
   void slotHead(const QUrl &getUrl, const int &id, const QString &feedUrl,
-                const QDateTime &date, const int &count);
+                const QDateTime &date, bool disableProxy, const int &count);
   void slotGet(const QUrl &getUrl, const int &id, const QString &feedUrl,
-               const QDateTime &date, const int &count);
+               const QDateTime &date, bool disableProxy, const int &count);
 
 signals:
   void getUrlDone(int result, int feedId, QString feedUrl = "",
                   QString error = "", QByteArray data = NULL,
                   QDateTime dtReply = QDateTime(), QString codecName = "");
   void signalHead(const QUrl &getUrl, const int &id, const QString &feedUrl,
-                  const QDateTime &date, const int &count = 0);
+                  const QDateTime &date, bool disableProxy, const int &count = 0);
   void signalGet(const QUrl &getUrl, const int &id, const QString &feedUrl,
-                 const QDateTime &date, const int &count = 0);
+                 const QDateTime &date, bool disableProxy, const int &count = 0);
   void setStatusFeed(int feedId, QString status);
 
 private slots:
@@ -61,7 +62,10 @@ private slots:
   void slotRequestTimeout();
 
 private:
+  NetworkManager *networkManager(bool disableProxy);
+
   NetworkManager *networkManager_;
+  NetworkManager *networkManagerNoProxy_;
 
   int timeoutRequest_;
   int numberRequests_;
@@ -73,6 +77,7 @@ private:
   QQueue<QString> feedsQueue_;
   QQueue<QDateTime> dateQueue_;
   QQueue<QString> userInfo_;
+  QQueue<bool> disableProxyQueue_;
 
   QList<QUrl> currentUrls_;
   QList<int> currentIds_;
@@ -80,6 +85,7 @@ private:
   QList<QDateTime> currentDates_;
   QList<int> currentCount_;
   QList<bool> currentHead_;
+  QList<bool> currentDisableProxy_;
   QList<int> currentTime_;
   QList<QUrl> requestUrl_;
   QList<QNetworkReply*> networkReply_;

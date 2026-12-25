@@ -32,6 +32,7 @@ typedef struct {
     QString homepage; //!< Homepage field from feed-xml
     QByteArray image;
     bool disableUpdate;
+    bool disableProxy; //!< Ignore global proxy when updating this feed
     bool updateEnable; //!< Flag enabling autoupdate
     int updateInterval; //!< Update interval
     int intervalType; //!< Update interval type (sec, min, day)
@@ -158,6 +159,7 @@ private:
   QLabel *labelHomepage; //!< Link to feed's homepage
   QToolButton *selectIconButton_;
   QCheckBox *disableUpdate_;
+  QCheckBox *disableProxy_;
   QCheckBox *updateEnable_;
   QSpinBox *updateInterval_;
   QComboBox *updateIntervalType_;
@@ -169,6 +171,9 @@ private:
   QCalendarWidget *avoidedOldSingleNewsDate_;
 
   QWidget *createGeneralTab();
+
+  // Tab "Proxy"
+  QWidget *createProxyTab();
 
   // Tab "Display"
   QCheckBox *showDescriptionNews_;

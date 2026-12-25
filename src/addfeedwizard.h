@@ -56,7 +56,7 @@ signals:
   void xmlReadyParse(QByteArray data, int feedId,
                      QDateTime dtReply, QString codecName);
   void signalRequestUrl(int feedId, QString urlString,
-                        QDateTime date, QString userInfo);
+                        QDateTime date, QString userInfo, bool disableProxy);
 
 protected:
   virtual bool validateCurrentPage();

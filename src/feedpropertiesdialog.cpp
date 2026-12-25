@@ -32,10 +32,12 @@ FeedPropertiesDialog::FeedPropertiesDialog(bool isFeed, QWidget *parent)
   tabWidget->addTab(createDisplayTab(), tr("Display"));
   tabWidget->addTab(createColumnsTab(), tr("Columns"));
   int authTabIndex = tabWidget->addTab(createAuthenticationTab(), tr("Authentication"));
+  int proxyTabIndex = tabWidget->addTab(createProxyTab(), tr("Proxy"));
   tabWidget->addTab(createStatusTab(), tr("Status"));
   pageLayout->addWidget(tabWidget);
 
   if (!isFeed_) {
+    tabWidget->removeTab(proxyTabIndex);
     tabWidget->removeTab(authTabIndex);
   }
 
@@ -339,6 +341,26 @@ QWidget *FeedPropertiesDialog::createAuthenticationTab()
   return tab;
 }
 //------------------------------------------------------------------------------
+QWidget *FeedPropertiesDialog::createProxyTab()
+{
+  QWidget *tab = new QWidget();
+
+  disableProxy_ = new QCheckBox(tr("Do not use proxy (connect directly)"));
+  disableProxy_->setChecked(false);
+
+  QLabel *hint = new QLabel(tr("Ignore the global proxy settings when updating this feed."));
+  hint->setWordWrap(true);
+
+  QVBoxLayout *tabLayout = new QVBoxLayout(tab);
+  tabLayout->setMargin(10);
+  tabLayout->setSpacing(5);
+  tabLayout->addWidget(disableProxy_);
+  tabLayout->addWidget(hint);
+  tabLayout->addStretch(1);
+
+  return tab;
+}
+//------------------------------------------------------------------------------
 QWidget *FeedPropertiesDialog::createStatusTab()
 {
   QWidget *tab = new QWidget();
@@ -402,6 +424,7 @@ QWidget *FeedPropertiesDialog::createStatusTab()
   updateInterval_->setValue(feedProperties.general.updateInterval);
   updateIntervalType_->setCurrentIndex(feedProperties.general.intervalType + 1);
   disableUpdate_->setChecked(feedProperties.general.disableUpdate);
+  disableProxy_->setChecked(feedProperties.general.disableProxy);
 
   displayOnStartup->setChecked(feedProperties.general.displayOnStartup);
   starredOn_->setChecked(feedProperties.general.starred);
@@ -539,6 +562,7 @@ FEED_PROPERTIES FeedPropertiesDialog::getFeedProperties()
   feedProperties.general.url = editURL->text();
 
   feedProperties.general.disableUpdate = disableUpdate_->isChecked();
+  feedProperties.general.disableProxy = disableProxy_->isChecked();
   feedProperties.general.updateEnable = updateEnable_->isChecked();
   feedProperties.general.updateInterval = updateInterval_->value();
   feedProperties.general.intervalType = updateIntervalType_->currentIndex() - 1;

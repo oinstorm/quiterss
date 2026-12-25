@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.19.6 - 2026-12-25
+
+### Added
+
+- Per-feed "Do not use proxy (connect directly)" option on the new Proxy tab
+  of feed properties. It bypasses the global proxy only for that feed's
+  updates; all other feeds keep following the global setting.
+
+### Changed
+
+- Database schema version 19 adds the `feeds.disableProxy` column (default 0).
+
 ## 0.19.5 - 2026-11-07
 
 ### Added

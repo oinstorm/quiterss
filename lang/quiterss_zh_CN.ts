@@ -845,6 +845,18 @@ Ancient news could reappear</source>
         <translation>身份验证</translation>
     </message>
     <message>
+        <source>Proxy</source>
+        <translation>代理</translation>
+    </message>
+    <message>
+        <source>Do not use proxy (connect directly)</source>
+        <translation>不使用代理（直连）</translation>
+    </message>
+    <message>
+        <source>Ignore the global proxy settings when updating this feed.</source>
+        <translation>更新此信息源时忽略全局代理设置，直接连接。</translation>
+    </message>
+    <message>
         <location filename="../src/feedpropertiesdialog.cpp" line="35"/>
         <source>Status</source>
         <translation>状态</translation>

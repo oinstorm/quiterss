@@ -5303,6 +5303,8 @@ void MainWindow::showFeedPropertiesDlg()
 
   properties.general.disableUpdate =
       feedsModel_->dataField(index, "disableUpdate").toBool();
+  properties.general.disableProxy =
+      feedsModel_->dataField(index, "disableProxy").toBool();
 
   if (feedsModel_->dataField(index, "updateIntervalEnable").isNull() ||
       (feedsModel_->dataField(index, "updateIntervalEnable").toInt() == -1)) {
@@ -5460,7 +5462,7 @@ void MainWindow::showFeedPropertiesDlg()
   q.prepare("UPDATE feeds SET text = ?, xmlUrl = ?, displayOnStartup = ?, "
             "displayEmbeddedImages = ?, displayNews = ?, layoutDirection = ?, "
             "label = ?, duplicateNewsMode = ?, addSingleNewsAnyDateOn = ?, avoidedOldSingleNewsDateOn = ?, avoidedOldSingleNewsDate = ?,"
-            " authentication = ?, disableUpdate = ?, "
+            " authentication = ?, disableUpdate = ?, disableProxy = ?, "
             "javaScriptEnable = ? WHERE id == ?");
   q.addBindValue(properties.general.text);
   q.addBindValue(properties.general.url);
@@ -5478,6 +5480,7 @@ void MainWindow::showFeedPropertiesDlg()
   q.addBindValue(properties.general.avoidedOldSingleNewsDate);
   q.addBindValue(properties.authentication.on ? 1 : 0);
   q.addBindValue(properties.general.disableUpdate ? 1 : 0);
+  q.addBindValue(properties.general.disableProxy ? 1 : 0);
   q.addBindValue(properties.display.javaScriptEnable);
   q.addBindValue(feedId);
   q.exec();
@@ -5585,6 +5588,7 @@ void MainWindow::showFeedPropertiesDlg()
   QModelIndex indexavoidedOldSingleNewsDate = feedsModel_->indexSibling(index, "avoidedOldSingleNewsDate");
   QModelIndex indexAuthentication = feedsModel_->indexSibling(index, "authentication");
   QModelIndex indexDisableUpdate = feedsModel_->indexSibling(index, "disableUpdate");
+  QModelIndex indexDisableProxy = feedsModel_->indexSibling(index, "disableProxy");
   QModelIndex indexJavaScript = feedsModel_->indexSibling(index, "javaScriptEnable");
   feedsModel_->setData(indexText, properties.general.text);
   feedsModel_->setData(indexUrl, properties.general.url);
@@ -5599,6 +5603,7 @@ void MainWindow::showFeedPropertiesDlg()
   feedsModel_->setData(indexavoidedOldSingleNewsDate, properties.general.avoidedOldSingleNewsDate);
   feedsModel_->setData(indexAuthentication, properties.authentication.on ? 1 : 0);
   feedsModel_->setData(indexDisableUpdate, properties.general.disableUpdate ? 1 : 0);
+  feedsModel_->setData(indexDisableProxy, properties.general.disableProxy ? 1 : 0);
   feedsModel_->setData(indexJavaScript, properties.display.javaScriptEnable);
 
   if (!properties.general.updateEnable ||

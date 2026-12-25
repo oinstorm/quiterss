@@ -21,6 +21,7 @@
 #include "globals.h"
 
 #include <QDebug>
+#include <QNetworkProxy>
 #include <QtSql>
 #include <qzregexp.h>
 
@@ -30,6 +31,7 @@ RequestFeed::RequestFeed(int timeoutRequest, int numberRequests,
                          int numberRepeats, QObject *parent)
   : QObject(parent)
   , networkManager_(NULL)
+  , networkManagerNoProxy_(NULL)
   , timeoutRequest_(timeoutRequest)
   , numberRequests_(numberRequests)
   , numberRepeats_(numberRepeats)
@@ -45,11 +47,11 @@ RequestFeed::RequestFeed(int timeoutRequest, int numberRequests,
   getUrlTimer_->setInterval(50);
   connect(getUrlTimer_, SIGNAL(timeout()), this, SLOT(getQueuedUrl()));
 
-  connect(this, SIGNAL(signalHead(QUrl,int,QString,QDateTime,int)),
-          SLOT(slotHead(QUrl,int,QString,QDateTime,int)),
+  connect(this, SIGNAL(signalHead(QUrl,int,QString,QDateTime,bool,int)),
+          SLOT(slotHead(QUrl,int,QString,QDateTime,bool,int)),
           Qt::QueuedConnection);
-  connect(this, SIGNAL(signalGet(QUrl,int,QString,QDateTime,int)),
-          SLOT(slotGet(QUrl,int,QString,QDateTime,int)),
+  connect(this, SIGNAL(signalGet(QUrl,int,QString,QDateTime,bool,int)),
+          SLOT(slotGet(QUrl,int,QString,QDateTime,bool,int)),
           Qt::QueuedConnection);
 }
 
@@ -63,19 +65,16 @@ void RequestFeed::disconnectObjects()
   disconnect(this);
   if (networkManager_)
     networkManager_->disconnect(networkManager_);
+  if (networkManagerNoProxy_)
+    networkManagerNoProxy_->disconnect(networkManagerNoProxy_);
 }
 
 /** @brief Put URL in request queue
  *----------------------------------------------------------------------------*/
 void RequestFeed::requestUrl(int id, QString urlString,
-                              QDateTime date, QString userInfo)
+                              QDateTime date, QString userInfo,
+                              bool disableProxy)
 {
-  if (!networkManager_) {
-    networkManager_ = new NetworkManager(true, this);
-    connect(networkManager_, SIGNAL(finished(QNetworkReply*)),
-            this, SLOT(finished(QNetworkReply*)));
-  }
-
   if (!timeout_->isActive())
     timeout_->start();
 
@@ -83,6 +82,7 @@ void RequestFeed::requestUrl(int id, QString urlString,
   feedsQueue_.enqueue(urlString);
   dateQueue_.enqueue(date);
   userInfo_.enqueue(userInfo);
+  disableProxyQueue_.enqueue(disableProxy);
 
   if (!getUrlTimer_->isActive())
     getUrlTimer_->start();
@@ -97,6 +97,7 @@ void RequestFeed::stopRequest()
     QString feedUrl = feedsQueue_.dequeue();
     dateQueue_.clear();
     userInfo_.clear();
+    disableProxyQueue_.clear();
 
     emit getUrlDone(feedsQueue_.count(), feedId, feedUrl);
   }
@@ -130,6 +131,7 @@ void RequestFeed::getQueuedUrl()
 
     QUrl getUrl = QUrl::fromEncoded(feedUrl.toUtf8());
     QString userInfo = userInfo_.dequeue();
+    bool disableProxy = disableProxyQueue_.dequeue();
     if (!userInfo.isEmpty()) {
       getUrl.setUserInfo(userInfo);
 //      getUrl.addQueryItem("auth", getUrl.scheme());
@@ -138,16 +140,29 @@ void RequestFeed::getQueuedUrl()
     qDebug() << "getQueuedUrl() >>" << feedUrl << "countQueue=" << feedsQueue_.count();
     QDateTime currentDate = dateQueue_.dequeue();
     if (currentDate.isValid())
-      emit signalHead(getUrl, feedId, feedUrl, currentDate);
+      emit signalHead(getUrl, feedId, feedUrl, currentDate, disableProxy);
     else
-      emit signalGet(getUrl, feedId, feedUrl, currentDate);
+      emit signalGet(getUrl, feedId, feedUrl, currentDate, disableProxy);
   }
+}
+
+NetworkManager *RequestFeed::networkManager(bool disableProxy)
+{
+  NetworkManager **manager = disableProxy ? &networkManagerNoProxy_ : &networkManager_;
+  if (!*manager) {
+    *manager = new NetworkManager(true, this);
+    if (disableProxy)
+      (*manager)->setProxy(QNetworkProxy(QNetworkProxy::NoProxy));
+    connect(*manager, SIGNAL(finished(QNetworkReply*)),
+            this, SLOT(finished(QNetworkReply*)));
+  }
+  return *manager;
 }
 
 /** @brief Prepare and send network request to get head
  *----------------------------------------------------------------------------*/
 void RequestFeed::slotHead(const QUrl &getUrl, const int &id, const QString &feedUrl,
-                            const QDateTime &date, const int &count)
+                            const QDateTime &date, bool disableProxy, const int &count)
 {
   if (count)
     Common::sleep(30);
@@ -162,9 +177,10 @@ void RequestFeed::slotHead(const QUrl &getUrl, const int &id, const QString &fee
   currentDates_.append(date);
   currentCount_.append(count);
   currentHead_.append(true);
+  currentDisableProxy_.append(disableProxy);
   currentTime_.append(timeoutRequest_);
 
-  QNetworkReply *reply = networkManager_->head(request);
+  QNetworkReply *reply = networkManager(disableProxy)->head(request);
   reply->setProperty("feedReply", QVariant(true));
   requestUrl_.append(reply->url());
   networkReply_.append(reply);
@@ -173,7 +189,7 @@ void RequestFeed::slotHead(const QUrl &getUrl, const int &id, const QString &fee
 /** @brief Prepare and send network request to get all data
  *----------------------------------------------------------------------------*/
 void RequestFeed::slotGet(const QUrl &getUrl, const int &id, const QString &feedUrl,
-                           const QDateTime &date, const int &count)
+                           const QDateTime &date, bool disableProxy, const int &count)
 {
   if (count)
     Common::sleep(30);
@@ -189,9 +205,10 @@ void RequestFeed::slotGet(const QUrl &getUrl, const int &id, const QString &feed
   currentDates_.append(date);
   currentCount_.append(count);
   currentHead_.append(false);
+  currentDisableProxy_.append(disableProxy);
   currentTime_.append(timeoutRequest_);
 
-  QNetworkReply *reply = networkManager_->get(request);
+  QNetworkReply *reply = networkManager(disableProxy)->get(request);
   reply->setProperty("feedReply", QVariant(true));
   requestUrl_.append(reply->url());
   networkReply_.append(reply);
@@ -221,6 +238,7 @@ void RequestFeed::finished(QNetworkReply *reply)
     QDateTime feedDate = currentDates_.takeAt(currentReplyIndex);
     int count = currentCount_.takeAt(currentReplyIndex) + 1;
     bool headOk = currentHead_.takeAt(currentReplyIndex);
+    bool disableProxy = currentDisableProxy_.takeAt(currentReplyIndex);
 
     if (reply->error() != QNetworkReply::NoError) {
       qDebug() << "  error retrieving RSS feed:" << reply->error() << reply->errorString();
@@ -238,20 +256,20 @@ void RequestFeed::finished(QNetworkReply *reply)
           }
 
           if (count < numberRepeats_) {
-            emit signalGet(replyUrl, feedId, feedUrl, feedDate, count);
+            emit signalGet(replyUrl, feedId, feedUrl, feedDate, disableProxy, count);
           } else {
             emit getUrlDone(-1, feedId, feedUrl, QString("%1 (%2)").arg(reply->errorString()).arg(reply->error()));
           }
         }
       } else {
-        emit signalGet(replyUrl, feedId, feedUrl, feedDate);
+        emit signalGet(replyUrl, feedId, feedUrl, feedDate, disableProxy);
       }
     } else {
       QUrl redirectionTarget = reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl();
       if (redirectionTarget.isValid()) {
         if (count < (numberRepeats_ + 3)) {
           if (headOk && (reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 302)) {
-            emit signalGet(replyUrl, feedId, feedUrl, feedDate);
+            emit signalGet(replyUrl, feedId, feedUrl, feedDate, disableProxy);
           } else {
             QString host(QUrl::fromEncoded(feedUrl.toUtf8()).host());
             if (redirectionTarget.host().isEmpty()) {
@@ -275,11 +293,11 @@ void RequestFeed::finished(QNetworkReply *reply)
               redirectionTarget.setScheme(QUrl(feedUrl).scheme());
             if (reply->operation() == QNetworkAccessManager::HeadOperation) {
               qDebug() << objectName() << "  head redirect..." << redirectionTarget.toString();
-              emit signalHead(redirectionTarget, feedId, feedUrl, feedDate, count);
+              emit signalHead(redirectionTarget, feedId, feedUrl, feedDate, disableProxy, count);
             }
             else {
               qDebug() << objectName() << "  get redirect..." << redirectionTarget.toString();
-              emit signalGet(redirectionTarget, feedId, feedUrl, feedDate, count);
+              emit signalGet(redirectionTarget, feedId, feedUrl, feedDate, disableProxy, count);
             }
           }
         } else {
@@ -294,7 +312,7 @@ void RequestFeed::finished(QNetworkReply *reply)
         if ((reply->operation() == QNetworkAccessManager::HeadOperation) &&
             ((!feedDate.isValid()) || (!replyLocalDate.isValid()) ||
              (feedDate != replyLocalDate) || !replyDate.toMSecsSinceEpoch())) {
-          emit signalGet(replyUrl, feedId, feedUrl, feedDate);
+          emit signalGet(replyUrl, feedId, feedUrl, feedDate, disableProxy);
         }
         else {
           QString codecName;
@@ -353,6 +371,7 @@ void RequestFeed::slotRequestTimeout()
       QString feedUrl = currentFeeds_.takeAt(i);
       QDateTime feedDate = currentDates_.takeAt(i);
       int count = currentCount_.takeAt(i) + 1;
+      bool disableProxy = currentDisableProxy_.takeAt(i);
       currentTime_.removeAt(i);
       currentHead_.removeAt(i);
 
@@ -363,7 +382,7 @@ void RequestFeed::slotRequestTimeout()
         reply->deleteLater();
 
         if (count < numberRepeats_) {
-          emit signalGet(replyUrl, feedId, feedUrl, feedDate, count);
+          emit signalGet(replyUrl, feedId, feedUrl, feedDate, disableProxy, count);
         } else {
           emit getUrlDone(-3, feedId, feedUrl, tr("Request timeout!"));
         }

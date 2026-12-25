@@ -53,8 +53,8 @@ UpdateFeeds::UpdateFeeds(QObject *parent, bool addFeed)
   parseObject_ = new ParseObject();
 
   if (addFeed_) {
-    connect(parent, SIGNAL(signalRequestUrl(int,QString,QDateTime,QString)),
-            requestFeed_, SLOT(requestUrl(int,QString,QDateTime,QString)));
+    connect(parent, SIGNAL(signalRequestUrl(int,QString,QDateTime,QString,bool)),
+            requestFeed_, SLOT(requestUrl(int,QString,QDateTime,QString,bool)));
     connect(requestFeed_, SIGNAL(getUrlDone(int,int,QString,QString,QByteArray,QDateTime,QString)),
             parent, SLOT(getUrlDone(int,int,QString,QString,QByteArray,QDateTime,QString)));
 
@@ -69,8 +69,8 @@ UpdateFeeds::UpdateFeeds(QObject *parent, bool addFeed)
     updateObject_ = new UpdateObject();
     faviconObject_ = new FaviconObject();
 
-    connect(updateObject_, SIGNAL(signalRequestUrl(int,QString,QDateTime,QString)),
-            requestFeed_, SLOT(requestUrl(int,QString,QDateTime,QString)));
+    connect(updateObject_, SIGNAL(signalRequestUrl(int,QString,QDateTime,QString,bool)),
+            requestFeed_, SLOT(requestUrl(int,QString,QDateTime,QString,bool)));
     connect(requestFeed_, SIGNAL(getUrlDone(int,int,QString,QString,QByteArray,QDateTime,QString)),
             updateObject_, SLOT(getUrlDone(int,int,QString,QString,QByteArray,QDateTime,QString)));
     connect(requestFeed_, SIGNAL(setStatusFeed(int,QString)),
@@ -505,7 +505,7 @@ void UpdateObject::slotImportFeeds(QByteArray xmlData)
 
   for (int i = 0; i < idsList.count(); i++) {
     updateFeedsCount_ = updateFeedsCount_ + 2;
-    emit signalRequestUrl(idsList.at(i), urlsList.at(i), QDateTime(), "");
+    emit signalRequestUrl(idsList.at(i), urlsList.at(i), QDateTime(), "", false);
   }
   emit showProgressBar(updateFeedsCount_);
 }
@@ -532,7 +532,13 @@ bool UpdateObject::addFeedInQueue(int feedId, const QString &feedUrl,
             arg(QString::fromUtf8(QByteArray::fromBase64(q.value(1).toByteArray())));
       }
     }
-    emit signalRequestUrl(feedId, feedUrl, date, userInfo);
+    bool disableProxy = false;
+    QSqlQuery qProxy(db_);
+    qProxy.prepare("SELECT disableProxy FROM feeds WHERE id=?");
+    qProxy.addBindValue(feedId);
+    if (qProxy.exec() && qProxy.next())
+      disableProxy = qProxy.value(0).toBool();
+    emit signalRequestUrl(feedId, feedUrl, date, userInfo, disableProxy);
     return true;
   }
 }

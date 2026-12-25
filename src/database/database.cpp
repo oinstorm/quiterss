@@ -26,7 +26,7 @@
 
 #include <sqlite3.h>
 
-const int versionDB = 18;
+const int versionDB = 19;
 
 const QString kCreateFeedsTableQuery(
     "CREATE TABLE feeds("
@@ -122,7 +122,9 @@ const QString kCreateFeedsTableQuery(
     // Version 17
     "SingleClickAction integer default 0, " // ENewsClickAction
     "DoubleClickAction integer default 0, " // ENewsClickAction
-    "MiddleClickAction integer default 0 "  // ENewsClickAction
+    "MiddleClickAction integer default 0, "  // ENewsClickAction
+    // Version 19
+    "disableProxy integer default 0 "        // Ignore global proxy for this feed
     ")");
 
 const QString kCreateNewsTableQuery(
@@ -329,6 +331,9 @@ void Database::prepareDatabase()
 
         if (dbVersion < 18) {
           q.exec("ALTER TABLE filterConditions ADD COLUMN list integer default 0");
+        }
+        if (dbVersion < 19) {
+          q.exec("ALTER TABLE feeds ADD COLUMN disableProxy integer default 0");
         }
 
         // Update appVersion anyway
